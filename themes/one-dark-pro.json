@@ -1,0 +1,30 @@
+{
+  "name": "One Dark Pro",
+  "variant": "dark",
+  "is_default": true,
+  "colors": {
+    "editor.background": "#282C34",
+    "editor.foreground": "#ABB2BF",
+    "editor.lineHighlight": "#2C313A",
+    "editor.selection": "#3E4451",
+    "sidebar.background": "#21252B",
+    "activityBar.background": "#21252B",
+    "tabBar.background": "#21252B",
+    "tab.activeBackground": "#282C34",
+    "statusBar.background": "#21252B",
+    "statusBar.foreground": "#ABB2BF",
+    "border": "#181A1F",
+    "warning.unicode": "#E06C75"
+  },
+  "syntax": {
+    "comment": "#5C6370",
+    "keyword": "#C678DD",
+    "string": "#98C379",
+    "function": "#61AFEF",
+    "html_tag": "#E06C75",
+    "html_attr": "#D19A66",
+    "css_property": "#56B6C2",
+    "number": "#D19A66",
+    "type": "#E5C07B"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "One Light Pro",
+  "variant": "light",
+  "is_default": false,
+  "colors": {
+    "editor.background": "#FAFAFA",
+    "editor.foreground": "#383A42",
+    "editor.lineHighlight": "#F0F0F0",
+    "editor.selection": "#E5E5E6",
+    "sidebar.background": "#EAEAEB",
+    "activityBar.background": "#EAEAEC",
+    "tabBar.background": "#EAEAEB",
+    "tab.activeBackground": "#FAFAFA",
+    "statusBar.background": "#EAEAEB",
+    "statusBar.foreground": "#383A42",
+    "border": "#DBDBDC",
+    "warning.unicode": "#E45649"
+  },
+  "syntax": {
+    "comment": "#A0A1A7",
+    "keyword": "#A626A4",
+    "string": "#50A14F",
+    "function": "#4078F2",
+    "html_tag": "#E45649",
+    "html_attr": "#986801",
+    "css_property": "#0184BC",
+    "number": "#986801",
+    "type": "#C18401"
+  }
+}

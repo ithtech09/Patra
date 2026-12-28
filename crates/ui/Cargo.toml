@@ -1,0 +1,15 @@
+[package]
+name = "patra-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+patra-core-editor.workspace = true
+patra-settings.workspace = true

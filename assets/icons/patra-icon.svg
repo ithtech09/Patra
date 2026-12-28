@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#282C34"/>
+      <stop offset="100%" stop-color="#1E222A"/>
+    </linearGradient>
+    <linearGradient id="glyphGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#61AFEF"/>
+      <stop offset="50%" stop-color="#C678DD"/>
+      <stop offset="100%" stop-color="#56B6C2"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bgGrad)" stroke="#3E4451" stroke-width="6"/>
+  <!-- Left & Right Code Brackets -->
+  <path d="M132 198 L78 256 L132 314" fill="none" stroke="url(#glyphGrad)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M380 198 L434 256 L380 314" fill="none" stroke="url(#glyphGrad)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stylized Aksara Jawa 'Pa' + Cecak-like dot -->
+  <path d="M188 308 L188 228 C188 188, 232 188, 232 228 L232 268 C232 308, 276 308, 276 268 L276 228 C276 188, 320 188, 320 228 L320 342 C320 370, 276 382, 236 370 C208 362, 208 332, 238 328 C268 324, 300 330, 320 338"
+        fill="none" stroke="url(#glyphGrad)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="144" r="24" fill="none" stroke="#61AFEF" stroke-width="18"/>
+</svg>

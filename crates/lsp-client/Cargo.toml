@@ -1,0 +1,13 @@
+[package]
+name = "patra-lsp-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+patra-syntax.workspace = true
+patra-security.workspace = true
+tracing.workspace = true

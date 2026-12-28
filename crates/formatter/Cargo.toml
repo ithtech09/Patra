@@ -1,0 +1,13 @@
+[package]
+name = "patra-formatter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+patra-core-buffer.workspace = true
+patra-syntax.workspace = true
+thiserror.workspace = true

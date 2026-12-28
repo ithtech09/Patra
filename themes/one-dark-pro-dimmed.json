@@ -1,0 +1,30 @@
+{
+  "name": "One Dark Pro Dimmed",
+  "variant": "dark",
+  "is_default": false,
+  "colors": {
+    "editor.background": "#22272E",
+    "editor.foreground": "#ADBAC7",
+    "editor.lineHighlight": "#2D333B",
+    "editor.selection": "#373E47",
+    "sidebar.background": "#1C2128",
+    "activityBar.background": "#1C2128",
+    "tabBar.background": "#1C2128",
+    "tab.activeBackground": "#22272E",
+    "statusBar.background": "#1C2128",
+    "statusBar.foreground": "#ADBAC7",
+    "border": "#444C56",
+    "warning.unicode": "#E5534B"
+  },
+  "syntax": {
+    "comment": "#768390",
+    "keyword": "#C678DD",
+    "string": "#8DDB8C",
+    "function": "#6CB6FF",
+    "html_tag": "#F47067",
+    "html_attr": "#D19A66",
+    "css_property": "#56B6C2",
+    "number": "#D19A66",
+    "type": "#E5C07B"
+  }
+}
