@@ -1,7 +1,9 @@
 use crate::chat::{Chat, OpenFile};
 use crate::lsp::{uri, Lsp};
 use crate::web::{self, Kind, Spans, Suggestion};
-use crate::{config, explorer};
+use crate::markdown::CodeStyle;
+use crate::typing::{self, Typed};
+use crate::{config, explorer, jsdeps};
 use patra_settings::PatraSettings;
 use eframe::egui::{self, text::LayoutJob, Color32, FontId, Key, KeyboardShortcut, Modifiers, RichText, TextFormat};
 use std::path::{Path, PathBuf};
@@ -96,6 +98,31 @@ fn completions(text: &str, cursor: usize, lang: &str, force: bool, sources: &[&s
         "css" => web::suggest_css(head, after, sources, false, force),
         _ => suggest(text, cursor, lang, force),
     }
+}
+
+/// Gabungkan saran dari import/node_modules dengan saran kata biasa.
+fn js_completions(index: &mut jsdeps::Index, dir: Option<&Path>, text: &str, cursor: usize, force: bool, others: Vec<Suggestion>) -> Vec<Suggestion> {
+    let head = &text[..byte_at(text, cursor)];
+    let prefix = prefix_at(text, cursor, "js");
+    let lower = prefix.to_lowercase();
+    let trigger = head.ends_with('.') || head.ends_with("{ ");
+    if prefix.is_empty() && !force && !trigger || prefix.starts_with(|c: char| c.is_ascii_digit()) { return others; }
+    let (member, mut symbols) = index.suggest(dir, text, head);
+    if member && symbols.is_empty() { return others; }
+    symbols.retain(|s| s.name.to_lowercase().starts_with(&lower) && s.name != prefix);
+    symbols.sort_by_key(|s| (!s.function, s.name.len()));
+    let braces = member && !head[..head.len() - prefix.len()].ends_with('.');
+    let replace = prefix.chars().count();
+    let mut out: Vec<Suggestion> = symbols.into_iter()
+        .map(|s| item(if s.function && !braces { format!("{}()", s.name) } else { s.name }, replace)).collect();
+    if !member {
+        let extra: Vec<Suggestion> = others.into_iter().filter(|o| !out.iter().any(|s| s.label.trim_end_matches("()") == o.label.trim_end_matches("()"))).collect();
+        out.extend(extra);
+    }
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|s| seen.insert(s.label.clone()));
+    out.truncate(12);
+    out
 }
 
 #[derive(Clone, Copy)]
@@ -326,7 +353,7 @@ fn recovery_dir() -> PathBuf {
 fn backup_path(id: u64) -> PathBuf { recovery_dir().join(format!("{}-{id}.bak", std::process::id())) }
 
 #[derive(Default)]
-struct App { docs: Vec<Doc>, active: usize, root: Option<PathBuf>, theme: usize, sidebar: bool, cursor: (usize, usize), message: String, next_id: u64, comp: Completion, closing: Option<u64>, quitting: bool, hide_minimap: bool, autosave: usize, trusted: bool, lsp: std::collections::HashMap<&'static str, Option<Lsp>>, last_active: u64, scroll: (f32, f32, f32), jump: Option<f32>, settings: PatraSettings, settings_open: bool, ai_view: bool, chat: Chat, selected_dir: Option<PathBuf>, creating: Option<NewEntry>, focus_editor: bool }
+struct App { docs: Vec<Doc>, active: usize, root: Option<PathBuf>, theme: usize, sidebar: bool, cursor: (usize, usize), message: String, next_id: u64, comp: Completion, closing: Option<u64>, quitting: bool, hide_minimap: bool, autosave: usize, trusted: bool, lsp: std::collections::HashMap<&'static str, Option<Lsp>>, last_active: u64, scroll: (f32, f32, f32), jump: Option<f32>, settings: PatraSettings, settings_open: bool, ai_view: bool, chat: Chat, selected_dir: Option<PathBuf>, creating: Option<NewEntry>, focus_editor: bool, js: jsdeps::Index, last_tab: (u64, u32) }
 
 struct NewEntry { dir: PathBuf, folder: bool, name: String, focus: bool }
 
@@ -430,9 +457,15 @@ impl App {
                 });
             });
         });
-        egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| match root {
-            Some(root) => self.tree(ui, &root),
-            None => { ui.label("File > Buka Folder"); }
+        egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+            // Baris pohon berkas dirapatkan.
+            ui.spacing_mut().item_spacing.y = 1.0;
+            ui.spacing_mut().interact_size.y = 20.0;
+            ui.spacing_mut().button_padding = egui::vec2(6.0, 1.0);
+            match root {
+                Some(root) => self.tree(ui, &root),
+                None => { ui.label("File > Buka Folder"); }
+            }
         });
     }
     fn settings_window(&mut self, ctx: &egui::Context) {
@@ -565,8 +598,8 @@ impl eframe::App for App {
                 self.sidebar = !self.ai_view || !self.sidebar;
                 self.ai_view = true;
             }
-            icon_button(ui, Icon::Git, "Git (belum aktif)", false, false);
-            icon_button(ui, Icon::Debug, "Debug (belum aktif)", false, false);
+            if icon_button(ui, Icon::Git, "Git (fitur belum tersedia)", true, false) { self.message = "Fitur Git belum tersedia".into(); }
+            if icon_button(ui, Icon::Debug, "Debug (fitur belum tersedia)", true, false) { self.message = "Fitur Debug belum tersedia".into(); }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                 if icon_button(ui, Icon::Settings, "Pengaturan", true, self.settings_open) { self.settings_open = !self.settings_open; }
             });
@@ -574,7 +607,11 @@ impl eframe::App for App {
         if self.sidebar && self.ai_view {
             egui::SidePanel::left("ai").frame(bar).default_width(300.0).width_range(240.0..=520.0).show(ctx, |ui| {
                 let file = self.docs.get(self.active).map(|d| OpenFile { name: d.name(), path: d.path.as_deref(), text: &d.text });
-                if let Some(e) = self.chat.show(ui, &mut self.settings, file) { self.message = e; }
+                // Panel chat sempit: ukuran kode tidak mengikuti font editor yang besar.
+                let body = egui::TextStyle::Body.resolve(ui.style()).size;
+                let code_font = FontId::new(font.size.min(body), font.family.clone());
+                let style = CodeStyle { background: p.bg, highlight: &move |code, lang| highlight(code, lang, p, &code_font) };
+                if let Some(e) = self.chat.show(ui, &mut self.settings, file, &style) { self.message = e; }
             });
         } else if self.sidebar {
             egui::SidePanel::left("explorer").frame(bar).default_width(250.0).show(ctx, |ui| self.explorer(ui));
@@ -616,14 +653,25 @@ impl eframe::App for App {
 
         egui::CentralPanel::default().frame(egui::Frame::none().fill(p.bg).inner_margin(16.0)).show(ctx, |ui| {
             let mut close = None;
-            ui.horizontal_wrapped(|ui| for (i, d) in self.docs.iter().enumerate() {
-                let mark = if d.dirty.is_some() { "  ●" } else { "" };
-                egui::Frame::none().fill(if i == self.active { p.side } else { p.bg }).rounding(8.0).inner_margin(4.0).show(ui, |ui| {
-                    file_icon(ui, &d.name());
-                    if ui.selectable_label(i == self.active, format!("{}{mark}", d.name())).clicked() { self.active = i; self.comp = Completion::default(); }
-                    if ui.add(egui::Button::new("×").frame(false)).clicked() { close = Some(i); }
-                });
-            });
+            // Satu baris tab yang bisa digulir (roda mouse) dan selalu memperlihatkan tab aktif.
+            let strip = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), 40.0));
+            if ui.rect_contains_pointer(strip) { ui.input_mut(|i| { i.smooth_scroll_delta.x += i.smooth_scroll_delta.y; i.smooth_scroll_delta.y = 0.0; }); }
+            let current_tab = self.docs.get(self.active).map_or(0, |d| d.id);
+            let current = (current_tab, ui.available_width() as u32);
+            let reveal = std::mem::replace(&mut self.last_tab, current) != current;
+            egui::ScrollArea::horizontal().id_salt("tabs").auto_shrink([false, true]).show(ui, |ui| ui.horizontal(|ui| {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for (i, d) in self.docs.iter().enumerate() {
+                    let mark = if d.dirty.is_some() { "  ●" } else { "" };
+                    let tab = egui::Frame::none().fill(if i == self.active { p.side } else { p.bg }).rounding(8.0).inner_margin(4.0).show(ui, |ui| {
+                        file_icon(ui, &d.name());
+                        if ui.selectable_label(i == self.active, format!("{}{mark}", d.name())).clicked() { self.active = i; self.comp = Completion::default(); }
+                        if ui.add(egui::Button::new("×").frame(false)).clicked() { close = Some(i); }
+                    });
+                    if reveal && i == self.active { tab.response.scroll_to_me(None); }
+                }
+            }));
             if let Some(i) = close {
                 // File bernama disimpan langsung; sisanya tanya pengguna.
                 if self.docs[i].dirty.is_none() || (self.autosave != 2 && self.docs[i].path.is_some() && self.save(i)) { self.remove(i); }
@@ -674,6 +722,46 @@ impl eframe::App for App {
                 comp.items.clear();
                 force = false;
             }
+            let mut edited = false;
+            if ctx.memory(|m| m.has_focus(id)) && let Some(mut state) = egui::widgets::text_edit::TextEditState::load(ctx, id)
+                && let Some(range) = state.cursor.char_range() {
+                let (from, to) = (range.primary.index.min(range.secondary.index), range.primary.index.max(range.secondary.index));
+                let selection = ctx.input_mut(|i| {
+                    if i.consume_key(Modifiers::ALT | Modifiers::SHIFT, Key::F) {
+                        match typing::reindent(&doc.text, lang) {
+                            Ok(tidy) => {
+                                // Pertahankan kursor di baris yang sama.
+                                let line = doc.text.chars().take(from).filter(|c| *c == '\n').count();
+                                let end = tidy.split('\n').take(line + 1).map(|l| l.chars().count() + 1).sum::<usize>().saturating_sub(1);
+                                edited = tidy != doc.text;
+                                doc.text = tidy;
+                                return Some((end, end));
+                            }
+                            Err(e) => self.message = e.into(),
+                        }
+                    }
+                    // Hanya ketikan pertama di frame ini, agar urutan karakter tetap benar.
+                    let (at, key) = i.events.iter().enumerate().find_map(|(n, e)| match e {
+                        egui::Event::Text(t) => Some((n, t.chars().next().filter(|_| t.chars().count() == 1).map(Typed::Char))),
+                        egui::Event::Key { key, pressed: true, modifiers, .. } if modifiers.is_none() => match key {
+                            Key::Enter => Some((n, Some(Typed::Enter))),
+                            Key::Tab => Some((n, Some(Typed::Tab))),
+                            Key::Backspace => Some((n, Some(Typed::Backspace))),
+                            _ => None,
+                        },
+                        egui::Event::Paste(_) | egui::Event::Cut => Some((n, None)),
+                        _ => None,
+                    })?;
+                    let new = typing::apply(&mut doc.text, from, to, key?, lang)?;
+                    i.events.remove(at);
+                    edited = true;
+                    Some(new)
+                });
+                if let Some((a, b)) = selection {
+                    state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(a), egui::text::CCursor::new(b))));
+                    state.store(ctx, id);
+                }
+            }
             let mut area = egui::ScrollArea::both().id_salt(doc.id).auto_shrink(false);
             if let Some(y) = self.jump.take() { area = area.vertical_scroll_offset(y); }
             let scrolled = area.show(ui, |ui| ui.horizontal_top(|ui| {
@@ -687,7 +775,7 @@ impl eframe::App for App {
                 let before_len = doc.text.len();
                 let out = egui::TextEdit::multiline(&mut doc.text).id(id).code_editor().font(font.clone()).frame(false)
                     .desired_width(f32::INFINITY).desired_rows(30).layouter(&mut layouter).show(ui);
-                let changed = out.response.changed();
+                let changed = out.response.changed() || edited;
                 if changed { doc.dirty = (doc.path.is_some() || !doc.text.is_empty()).then(Instant::now); }
                 if let Some(c) = out.cursor_range {
                     self.cursor = (c.primary.rcursor.row + 1, c.primary.rcursor.column + 1);
@@ -702,7 +790,12 @@ impl eframe::App for App {
                         if changed || force {
                             let pos = out.galley_pos + out.galley.pos_from_cursor(&c.primary).left_bottom().to_vec2();
                             let sources: Vec<&str> = std::iter::once(doc.text.as_str()).chain(styles.iter().map(String::as_str)).collect();
-                            *comp = Completion { items: completions(&doc.text, at, lang, force, &sources), selected: 0, at, pos, pick: false };
+                            let mut items = completions(&doc.text, at, lang, force, &sources);
+                            if matches!(lang, "js" | "ts" | "tsx") && doc.text.len() <= MAX_HIGHLIGHT {
+                                let dir = doc.path.as_deref().and_then(Path::parent).map(Path::to_path_buf).or_else(|| self.root.clone());
+                                items = js_completions(&mut self.js, dir.as_deref(), &doc.text, at, force, items);
+                            }
+                            *comp = Completion { items, selected: 0, at, pos, pick: false };
                             let head = &doc.text[..byte_at(&doc.text, at)];
                             let wanted = force || !prefix_at(&doc.text, at, lang).is_empty() || [".", "->", "::"].iter().any(|t| head.ends_with(t));
                             if let Some(Some(server)) = self.lsp.get_mut(lang) { server.latest = 0; }
@@ -846,7 +939,11 @@ mod tests {
 pub fn run() -> eframe::Result {
     let mut app = App { sidebar: true, cursor: (1, 1), settings: config::load(), ..App::default() };
     app.recover();
-    eframe::run_native("Patra", eframe::NativeOptions::default(), Box::new(|cc| {
+    let mut options = eframe::NativeOptions::default();
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icons/patra-icon.png")) {
+        options.viewport = options.viewport.with_icon(icon);
+    }
+    eframe::run_native("Patra", options, Box::new(|cc| {
         config::install_fonts(&cc.egui_ctx);
         Ok(Box::new(app))
     }))
