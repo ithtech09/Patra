@@ -1,4 +1,5 @@
 //! Panel AI Chat. Memakai slot sidebar yang sama dengan Explorer (layout tidak berubah).
+use crate::agent_ui::AgentPanel;
 use crate::ai::{self, Message, Provider, Role};
 use crate::config;
 use crate::markdown::{self, CodeStyle};
@@ -20,6 +21,7 @@ pub struct Chat {
     /// Dibuang untuk membatalkan percobaan ulang yang sedang berjalan.
     alive: Option<Arc<()>>,
     status: String,
+    pub agent: AgentPanel,
 }
 
 /// File aktif yang boleh dilampirkan.
@@ -90,7 +92,7 @@ impl Chat {
         let mut changed = false;
         outline_controls(ui);
         ui.horizontal(|ui| {
-            ui.strong("AI Chat");
+            ui.strong("AI");
             changed |= ui.checkbox(&mut settings.ai_agent_enabled, "Aktif").changed();
         });
         if !settings.ai_agent_enabled {
@@ -99,6 +101,10 @@ impl Chat {
             return error;
         }
 
+        ui.horizontal(|ui| {
+            changed |= ui.selectable_value(&mut settings.ai_agent_mode, false, "AI Chat").changed();
+            changed |= ui.selectable_value(&mut settings.ai_agent_mode, true, "AI Agent").changed();
+        });
         let mut provider = Provider::from_id(&settings.ai_provider);
         ui.horizontal(|ui| {
             changed |= ui.radio_value(&mut provider, Provider::Gemini, "Gemini").changed();
@@ -130,6 +136,10 @@ impl Chat {
         }
         if changed && let Err(e) = config::save(settings) { error = Some(format!("Gagal menyimpan pengaturan: {e}")); }
         ui.separator();
+        if settings.ai_agent_mode {
+            self.agent.show(ui, provider, &model, self.token.trim(), style);
+            return error;
+        }
 
         let mut send = false;
         let mut retry = false;

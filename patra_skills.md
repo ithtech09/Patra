@@ -12,7 +12,7 @@ Dokumen ini adalah panduan wajib bagi pengembang manusia maupun agen kode AI yan
 ### Fitur Berstatus DRAFT / TIDAK DIGUNAKAN (v1.0)
 - **Git (`libgit2`)** — DRAFT. Jangan aktifkan proses background Git atau CLI Git.
 - **Integrated Terminal (`portable-pty` / Alacritty)** — DRAFT. Tombol menu `Terminal` dan shortcut `` Ctrl+` `` tetap non-aktif.
-- **AI Chat** — Aktif sebagai pelengkap (opt-in, token milik pengguna). Panggilan API hanya saat pengguna menekan Kirim, di thread terpisah. Tetap dilarang: background Copilot dan pengiriman kode otomatis. Fitur AI Agent otonom masih DRAFT.
+- **AI Chat** — Aktif sebagai pelengkap (opt-in, token milik pengguna). Panggilan API hanya saat pengguna menekan Kirim, di thread terpisah. Tetap dilarang: background Copilot dan pengiriman kode otomatis. **AI Agent** (v1.3.0) aktif opt-in: hanya operasi file di folder proyek, tanpa terminal; lihat docs/AI_AGENT_ARCHITECTURE.md.
 
 ---
 

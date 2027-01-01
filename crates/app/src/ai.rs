@@ -154,15 +154,21 @@ pub fn run(
     Some(Err(format!("Server AI sedang penuh atau kuota habis. Tunggu sebentar lalu tekan \"Coba lagi\".\n{last}")))
 }
 
+pub fn http_agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(120)))
+        .http_status_as_error(false)
+        .https_only(true)
+        // Jangan ikuti pengalihan: header token tidak boleh terbawa ke server lain.
+        .max_redirects(0)
+        .build().into()
+}
+
 /// Jalankan di thread terpisah. Berhenti bila pemegang `alive` dibuang (obrolan dihapus).
 pub fn send(provider: Provider, requests: Vec<(String, Request)>, alive: Weak<()>, wake: impl Fn() + Send + 'static) -> Receiver<Event> {
     let (tx, rx) = channel();
     std::thread::spawn(move || {
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(120)))
-            .http_status_as_error(false)
-            .https_only(true)
-            .build().into();
+        let agent = http_agent();
         let call = |request: &Request| {
             let mut response = agent.post(&request.url).header(request.header.0, &request.header.1).send_json(&request.body)
                 .map_err(|e| format!("Gagal terhubung: {e}"))?;

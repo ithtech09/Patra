@@ -125,6 +125,11 @@ fn js_completions(index: &mut jsdeps::Index, dir: Option<&Path>, text: &str, cur
     out
 }
 
+/// Apakah `path` adalah `target` atau berada di dalamnya.
+fn under(path: &Path, target: &Path) -> bool {
+    path.starts_with(target) || matches!((path.canonicalize(), target.canonicalize()), (Ok(p), Ok(t)) if p.starts_with(&t))
+}
+
 #[derive(Clone, Copy)]
 enum Icon { Files, Ai, Git, Debug, Settings }
 
@@ -384,6 +389,18 @@ impl App {
         self.active = self.active.min(self.docs.len().saturating_sub(1));
         self.comp = Completion::default();
     }
+    /// Samakan tab yang tidak punya perubahan dengan isi disk setelah AI Agent bekerja.
+    fn sync_from_disk(&mut self) {
+        for i in (0..self.docs.len()).rev() {
+            let Some(path) = self.docs[i].path.clone().filter(|_| self.docs[i].dirty.is_none()) else { continue };
+            match std::fs::read_to_string(&path) {
+                Ok(text) => self.docs[i].text = text,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => self.remove(i),
+                Err(_) => {}
+            }
+        }
+        self.comp = Completion::default();
+    }
     fn open(&mut self, path: &Path) {
         if let Some(i) = self.docs.iter().position(|d| d.path.as_deref() == Some(path)) { self.active = i; return; }
         let result = std::fs::metadata(path).map_err(|e| e.to_string()).and_then(|m| {
@@ -524,6 +541,10 @@ impl eframe::App for App {
         let p = palette(self.theme);
         let font = config::font(&self.settings);
         self.chat.poll();
+        let docs = &self.docs;
+        self.chat.agent.poll(self.root.as_deref(), &|target| docs.iter().any(|d| d.dirty.is_some() && d.path.as_deref().is_some_and(|p| under(p, target))));
+        if self.chat.agent.take_changed() { self.sync_from_disk(); }
+        if self.chat.agent.waiting() && !(self.sidebar && self.ai_view) { self.message = "AI Agent menunggu persetujuan (buka panel AI)".into(); }
         let mut v = if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
         v.panel_fill = p.side;
         v.extreme_bg_color = p.bg;

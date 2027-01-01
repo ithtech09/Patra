@@ -15,6 +15,7 @@ workspace = true
 embed-resource = "3"
 
 [dependencies]
+patra-ai-agent = { workspace = true }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 patra-core-buffer.workspace = true

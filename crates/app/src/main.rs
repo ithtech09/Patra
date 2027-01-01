@@ -1,4 +1,5 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
+mod agent_ui;
 mod ai;
 mod chat;
 mod config;

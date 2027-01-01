@@ -47,3 +47,6 @@ cargo bench
 
 ## Catatan Build GPU (`GPUI + wgpu`)
 Crate `crates/ui` menyediakan definisi struktur UI lengkap sesuai `WIREFRAME_APP.pdf` (Menu Bar, Activity Bar, Sidebar Explorer, Tab Bar, Editor Area, Minimap, Status Bar, Command Palette) serta loader `theme.json` dan stub renderer siap dihubungkan ke `gpui` / `wgpu` saat dependensi sistem grafis (Vulkan/Metal/DX12) tersedia di mesin target.
+
+## AI Agent (v1.3.0)
+Di panel AI, centang **Aktif** lalu pilih **AI Agent**. Agent hanya bekerja di folder proyek yang dibuka, tanpa terminal. Detail: [docs/AI_AGENT_ARCHITECTURE.md](docs/AI_AGENT_ARCHITECTURE.md). Installer: [installer/README.md](installer/README.md).

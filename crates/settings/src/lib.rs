@@ -45,6 +45,8 @@ pub struct PatraSettings {
     pub terminal_enabled: bool,
     /// AI Chat: pelengkap, non-aktif sampai pengguna mengaktifkannya.
     pub ai_agent_enabled: bool,
+    /// `false` = AI Chat, `true` = AI Agent.
+    pub ai_agent_mode: bool,
     /// `gemini` atau `openai`. Token API tidak disimpan di struct ini.
     pub ai_provider: String,
     pub gemini_model: String,
@@ -68,6 +70,7 @@ impl Default for PatraSettings {
             git_enabled: false,
             terminal_enabled: false,
             ai_agent_enabled: false,
+            ai_agent_mode: false,
             ai_provider: "gemini".to_string(),
             gemini_model: "gemini-3.8-flash".to_string(),
             openai_model: "gpt-6-luna".to_string(),
